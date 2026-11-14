@@ -3726,6 +3726,7 @@ window.api.on('editor:init', (d) => {
     draw()
     if (d.addShapes) addShapesFromMain(d.addShapes)
     if (carry && carry.privNotice) showPrivNotice(carry.privNotice)
+    else if (d.privNotice) showPrivNotice(d.privNotice)
     if (d.replaced) toast('下の絵を差し替えました（書き込みはそのまま。前の絵は保存先に残っています）')
     afterOpen(d, carry)
     // プルダウンの幅は字の形が読み込まれてから決まるので、そろったら測り直す
@@ -3734,18 +3735,31 @@ window.api.on('editor:init', (d) => {
   img.src = d.dataUrl
 })
 
-// 開いたあとに裏で続けること。撮った直後は「自動ぼかし → クリップボードへ」の順。
-// コピーは自動ぼかしが済んでから（先に入れると、ぼかす前の絵が貼られてしまうため）。
+// 開いたあとに裏で続けること。撮った直後は「クリップボードへ → 自動ぼかし → ぼかしたら入れ替え」の順。
+// 自動ぼかしの読み取りは大きい絵だと数秒かかるので、コピーはそれを待たない（待つと、貼ったときに前の中身が出る）。
+// ぼかす所があったときだけ、クリップボードがまだその絵のままなら、ぼかした絵に入れ替える。
 // background は、撮った直後に編集画面を出さない設定のときの見えない窓。済んだら履歴へ書いて本体に知らせる
 async function afterOpen(d, carry) {
   try {
     await imagesReady()
+    const mode = !carry && (d.copyMode === 'image' || d.copyMode === 'imagePath') ? d.copyMode : ''
+    let auto = false   // 撮った直後のコピーが入ったか
+    if (mode && d.copied) {
+      // 仕上げも図形も無い絵は、本体が撮った瞬間に入れてある
+      auto = state.copied = true
+      if (!d.background) toast(copiedMsg(mode))
+    } else if (mode) {
+      auto = await copyAfterCapture(mode, !!d.background)
+    }
     let blurred = 0
     if (d.autoBlur || (carry && carry.findPrivate)) blurred = await findPrivate(false)
-    if (!carry && (d.copyMode === 'image' || d.copyMode === 'imagePath')) await copyAfterCapture(d.copyMode, !!d.background)
+    if (blurred > 0 && auto) {
+      const r = await window.api.invoke('app:copyCaptured', { dataUrl: exportPNG(), path: state.savedPath, mode, replace: true })
+      if (r && r.ok) showPrivNotice(privMsg(blurred) + '（クリップボードの絵も、ぼかした絵に入れ替えました。入れ替える前に貼った絵には、ぼかしが入っていません）')
+    }
     if (d.background) {
       flushLibrary()
-      window.api.send('editor:backgroundDone', { blurred })
+      window.api.send('editor:backgroundDone', { blurred, notice: privNoticeEl.hidden ? '' : privNoticeMsg.textContent })
     }
   } catch (err) {
     console.error('撮った直後の処理に失敗:', err)
@@ -3756,14 +3770,18 @@ async function afterOpen(d, carry) {
 // 描いている・打っている最中でないときまで待つ（whenIdle の Promise 版）
 function idle() { return new Promise((resolve) => whenIdle(resolve)) }
 
+function copiedMsg(mode) { return '撮った絵をクリップボードに入れました' + (mode === 'imagePath' ? '（ファイルの場所も）' : '') }
+
+// 入れたら true
 async function copyAfterCapture(mode, quiet) {
   await idle()
   // 自分で先にコピーしていたら、それを上書きしない
-  if (state.copied) return
+  if (state.copied) return false
   const r = await window.api.invoke('app:copyCaptured', { dataUrl: exportPNG(), path: state.savedPath, mode })
-  if (!r || !r.ok) return
+  if (!r || !r.ok) return false
   state.copied = true
-  if (!quiet) toast('撮った絵をクリップボードに入れました' + (mode === 'imagePath' ? '（ファイルの場所も）' : ''))
+  if (!quiet) toast(copiedMsg(mode))
+  return true
 }
 
 // 道具を出すかどうかは本体側がカーソルの実位置で決めて送ってくる。
@@ -3816,6 +3834,8 @@ const btnAutoBlur = document.getElementById('btnAutoBlur')
 // 自動で置くぼかしの太さ。既定の太さ4（約10pxのモザイク）だと小さい字は形が残るので、粗い段階を使う
 const AUTO_BLUR_WIDTH = 12
 let privScanning = false
+
+function privMsg(n) { return '個人情報・APIキーらしきものを' + n + 'か所見つけてぼかしました。見落としが必ずあるので、必ず自分の目でも確認してください。' }
 
 function showPrivNotice(msg) {
   privNoticeMsg.textContent = msg
@@ -3889,7 +3909,7 @@ function placePrivateBlurs(boxes, manual) {
   updateUi()
   draw()
   // 読み終わる前にコピーしていたら、クリップボードの絵にはぼかしが入っていない
-  showPrivNotice('個人情報・APIキーらしきものを' + added + 'か所見つけてぼかしました。見落としが必ずあるので、必ず自分の目でも確認してください。'
+  showPrivNotice(privMsg(added)
     + (state.copied ? '（ぼかす前にコピーした絵にはぼかしが入っていません。もう一度コピーしてください）' : ''))
   return added
 }

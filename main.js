@@ -1591,24 +1591,36 @@ function delaySeconds() {
 // （描き方を main 側に真似て書くと、編集画面と見た目が食い違うため）。
 // opts.editor は「同じ範囲で撮り直す」から来たとき。編集画面から押したので、設定にかかわらず編集画面で開く
 // opts.swap は範囲選択で Ctrl を押しながら確定したとき。ふだん編集画面が出るなら自動コピーに、そうでなければ編集画面にする
+//
+// クリップボードへは、自動ぼかしの読み取り（大きい絵だと数秒）を待たずに先に入れる。
+// ぼかす所が見つかったら、あとからぼかした絵に入れ替える。編集画面を出さない設定でも、そのときだけ編集画面を出す
 function captureDone(image, region, opts) {
-  const meta = addToLibrary(image, region)
-  // 撮った時点で置く図形（写したカーソル）。ふつうの図形なので、編集画面で動かす・消すができる
-  if (meta && opts && Array.isArray(opts.shapes) && opts.shapes.length) {
-    meta.shapes = opts.shapes
-    writeMeta(meta)
-  }
+  const hasShapes = !!(opts && Array.isArray(opts.shapes) && opts.shapes.length)
   const opensEditor = settings.quickClipboard !== true && settings.afterCapture !== 'library'
   const swap = !!(opts && opts.swap)
   const editor = !!(opts && opts.editor) || (swap && !opensEditor)
   const quick = !editor && (settings.quickClipboard === true || swap)
   const clip = quick ? 'image' : (CAPTURE_CLIPBOARDS.includes(settings.captureClipboard) ? settings.captureClipboard : 'image')
   const autoBlur = settings.autoBlur !== false
+  // 仕上げも写したカーソルも無ければ、出す絵は撮った絵そのもの。編集画面の用意（1秒弱）も待たずに、ここで入れる。
+  // どちらかがあるときは編集画面に描かせる（描き方を main 側に真似て書かないため）
+  const direct = (clip === 'image' || clip === 'imagePath') && exportFinish() === 'none' && !hasShapes
+  let copied = direct && clip === 'image' && putCaptured(image, null)
+
+  const meta = addToLibrary(image, region)
+  // 撮った時点で置く図形（写したカーソル）。ふつうの図形なので、編集画面で動かす・消すができる
+  if (meta && hasShapes) {
+    meta.shapes = opts.shapes
+    writeMeta(meta)
+  }
+  // ファイルの場所も入れるときは、保存先に書いて場所が決まってから
+  if (direct && !copied) copied = putCaptured(image, clip === 'imagePath' && meta ? meta.file : null)
   // ファイルの場所だけなら絵を作る必要がないので、ここで入れてしまう
   if (clip === 'path' && meta && meta.file) clipboard.writeText(meta.file)
-  const tasks = { autoBlur, copyMode: clip }
+  const tasks = { autoBlur, copyMode: clip, copied, popOnBlur: true }
   if (quick && meta) {
     tasks.noticeDisplay = regionDisplay(region) || screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    if (copied) showCaptureNotice(tasks.noticeDisplay)
     runBackgroundEditor(image, meta, tasks)
   } else if (editor || settings.afterCapture !== 'library' || !meta) {
     openEditor(image, meta, tasks)
@@ -1809,7 +1821,13 @@ function runBackgroundEditor(image, meta, tasks) {
       backgroundJobs.delete(meta.id)
       if (!win.isDestroyed()) win.destroy()
       notifyLibraryChanged()
-      if (d && d.blurred > 0) libraryToast('個人情報らしき所を ' + d.blurred + ' か所ぼかしました。必ず自分の目でも確認してください')
+      if (d && d.blurred > 0) {
+        // 撮った直後は、ぼかした状態の編集画面を出して見てもらう（先に入れた絵がぼかす前のものだったと気づけるように）
+        const fresh = tasks.popOnBlur ? readEntry(meta.id) : null
+        const open = [...editorWins].some((w) => !w.isDestroyed() && w.libraryId === meta.id)
+        if (fresh && !open) openEditor(image, fresh, { privNotice: typeof d.notice === 'string' ? d.notice : '' })
+        else libraryToast('個人情報らしき所を ' + d.blurred + ' か所ぼかしました。必ず自分の目でも確認してください')
+      }
       resolve()
     }
     const timer = setTimeout(() => finish(null), BACKGROUND_WAIT_MS)
@@ -1818,7 +1836,7 @@ function runBackgroundEditor(image, meta, tasks) {
     loadGuarded(win, path.join(RENDERER, 'editor.html'), '撮った直後の処理', {
       quiet: true,
       onGiveUp: () => finish(null),
-      onReady: () => win.webContents.send('editor:init', Object.assign(editorInitData(image, meta), { autoBlur: tasks.autoBlur, copyMode: tasks.copyMode, background: true })),
+      onReady: () => win.webContents.send('editor:init', Object.assign(editorInitData(image, meta), { autoBlur: tasks.autoBlur, copyMode: tasks.copyMode, copied: !!tasks.copied, background: true })),
     })
   })
   backgroundJobs.set(meta.id, job)
@@ -1868,16 +1886,59 @@ function showCaptureNotice(display) {
   })
 }
 
-// 撮った直後のコピー。絵（と、選んでいればファイルの場所の文字）を一度に入れる
+// 撮った直後に入れた絵の目印（大きさと、とびとびの画素）。
+// あとでぼかした絵に入れ替えるとき、クリップボードがまだその絵のままかを見るのに使う
+let capturedClip = null
+const CLIP_SAMPLES = 997
+
+function clipMarks(img) {
+  const size = img.getSize()
+  const bmp = img.toBitmap()
+  const count = size.width * size.height
+  if (!count || bmp.length < count * 4) return null
+  const pts = Buffer.alloc(CLIP_SAMPLES * 3)
+  for (let i = 0; i < CLIP_SAMPLES; i++) {
+    const o = Math.floor((i + 0.5) * count / CLIP_SAMPLES) * 4
+    pts[i * 3] = bmp[o]; pts[i * 3 + 1] = bmp[o + 1]; pts[i * 3 + 2] = bmp[o + 2]
+  }
+  return { w: size.width, h: size.height, pts }
+}
+
+// 撮った絵（と、渡されていればファイルの場所の文字）をクリップボードへ入れる
+function putCaptured(img, file) {
+  try {
+    if (file) clipboard.write({ image: img, text: file })
+    else clipboard.writeImage(img)
+    capturedClip = clipMarks(img)
+    return true
+  } catch (err) {
+    console.error('クリップボードへ入れられませんでした:', err)
+    return false
+  }
+}
+
+// クリップボードの中身が、撮った直後に入れた絵のままか。
+// そのあとユーザーが別のものをコピーしていたら、入れ替えで上書きしないため
+function clipStillCaptured() {
+  if (!capturedClip) return false
+  let now = null
+  try { now = clipMarks(clipboard.readImage()) } catch (_) { now = null }
+  if (!now || now.w !== capturedClip.w || now.h !== capturedClip.h) return false
+  for (let i = 0; i < now.pts.length; i++) if (Math.abs(now.pts[i] - capturedClip.pts[i]) > 2) return false
+  return true
+}
+
+// 撮った直後のコピー。絵（と、選んでいればファイルの場所の文字）を一度に入れる。
+// replace は、先に入れた絵を自動ぼかしのあとの絵に入れ替えるとき
 ipcMain.handle('app:copyCaptured', (e, d) => {
   if (!d || typeof d.dataUrl !== 'string') return { ok: false }
   try {
+    if (d.replace && !clipStillCaptured()) return { ok: false, changed: true }
     const img = nativeImage.createFromDataURL(d.dataUrl)
     if (img.isEmpty()) return { ok: false }
-    if (d.mode === 'imagePath' && typeof d.path === 'string' && d.path) clipboard.write({ image: img, text: d.path })
-    else clipboard.writeImage(img)
+    if (!putCaptured(img, d.mode === 'imagePath' && typeof d.path === 'string' && d.path ? d.path : null)) return { ok: false }
     const win = BrowserWindow.fromWebContents(e.sender)
-    if (win && win.captureNoticeDisplay) showCaptureNotice(win.captureNoticeDisplay)
+    if (!d.replace && win && win.captureNoticeDisplay) showCaptureNotice(win.captureNoticeDisplay)
     return { ok: true }
   } catch (err) {
     return { ok: false, error: String(err) }
@@ -2409,6 +2470,10 @@ function openEditor(image, meta, opts) {
         // 撮った直後だけ：自動ぼかしのあとクリップボードへ入れる
         replaced: !!o.replaced,
         copyMode: o.copyMode || 'off',
+        // 撮った瞬間にもう本体がクリップボードへ入れてある
+        copied: !!o.copied,
+        // 見えない窓が自動ぼかしを済ませてから開くとき、赤枠のお知らせに出す文
+        privNotice: o.privNotice || '',
       }))
       win.webContents.send('editor:title', win.getTitle())
     },
