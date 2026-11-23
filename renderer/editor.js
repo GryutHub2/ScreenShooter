@@ -1202,7 +1202,57 @@ function draw() {
   if (pendingCut) drawCutOverlay(ctx, pendingCut)
   if (region) drawRegionOverlay(ctx, region)
   drawSnapGuides(ctx)
+  drawBlurFlash(ctx, k)
   syncHand(false)
+}
+
+// 自動で置いたぼかしの場所を、しばらく黄色い枠で点滅させる（どこがぼかされたか分かるように）。
+// 画面に描くだけで paintScene には入れない（保存・コピーの絵に枠が写らないように）
+const BLUR_FLASH_MS = 3000
+const BLUR_FLASH_PERIOD = 1000
+let blurFlash = null   // { ids: Set, start }
+
+function flashBlurs(ids) {
+  if (!ids.length) return
+  blurFlash = { ids: new Set(ids), start: performance.now() }
+  let last = 0
+  const tick = (now) => {
+    if (!blurFlash) return
+    if (now - blurFlash.start >= BLUR_FLASH_MS) { blurFlash = null; draw(); return }
+    // 大きい絵は1回の描き直しが重いので、点滅は 1秒に25回ほどで足りる
+    if (now - last >= 40) { last = now; draw() }
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+
+function drawBlurFlash(g, k) {
+  if (!blurFlash) return
+  const t = performance.now() - blurFlash.start
+  if (t >= BLUR_FLASH_MS) return
+  // ゆっくり明るくなって暗くなるのを繰り返し、最後の 0.5 秒で消えていく
+  const pulse = 0.5 - 0.5 * Math.cos((t / BLUR_FLASH_PERIOD) * Math.PI * 2)
+  const fade = Math.min(1, (BLUR_FLASH_MS - t) / 500)
+  const a = (0.35 + 0.65 * pulse) * fade
+  const lw = 3 / k   // 拡大率に関係なく画面で 3px
+  g.save()
+  for (const s of state.shapes) {
+    if (s.type !== 'blur' || !blurFlash.ids.has(s.id)) continue
+    const r = norm(s)
+    const p = lw * 2
+    g.globalAlpha = a
+    // 白い所でも見えるよう、黄色の外に細い暗い縁を付ける
+    g.lineWidth = lw * 2
+    g.strokeStyle = 'rgba(0,0,0,0.55)'
+    g.strokeRect(r.x - p, r.y - p, r.w + p * 2, r.h + p * 2)
+    g.lineWidth = lw
+    g.strokeStyle = '#ffd400'
+    g.strokeRect(r.x - p, r.y - p, r.w + p * 2, r.h + p * 2)
+    g.globalAlpha = a * 0.18
+    g.fillStyle = '#ffd400'
+    g.fillRect(r.x - p, r.y - p, r.w + p * 2, r.h + p * 2)
+  }
+  g.restore()
 }
 
 // 保存・コピー用の素の絵（仕上げなし）。ツールの枠やハンドルは含めない
@@ -3726,7 +3776,11 @@ window.api.on('editor:init', (d) => {
     draw()
     if (d.addShapes) addShapesFromMain(d.addShapes)
     if (carry && carry.privNotice) showPrivNotice(carry.privNotice)
-    else if (d.privNotice) showPrivNotice(d.privNotice)
+    else if (d.privNotice) {
+      showPrivNotice(d.privNotice)
+      // 見えない窓でぼかしてから出した編集画面。撮ったばかりの絵なので、ぼかしは全部自動で置いたもの
+      flashBlurs(state.shapes.filter((s) => s.type === 'blur').map((s) => s.id))
+    }
     if (d.replaced) toast('下の絵を差し替えました（書き込みはそのまま。前の絵は保存先に残っています）')
     afterOpen(d, carry)
     // プルダウンの幅は字の形が読み込まれてから決まるので、そろったら測り直す
@@ -3878,6 +3932,7 @@ function placePrivateBlurs(boxes, manual) {
   const blurs = state.shapes.filter((sh) => sh.type === 'blur').map(norm)
   const before = beginChange()
   let added = 0
+  const placed = []
   // 読み取りは保存先の元の絵で行うので、四角は撮ったときの座標。大きさを変えた・省略した絵なら今の座標に直す
   // （抜いた帯の中の文字は高さ 0 になり、下で飛ばされる）
   for (const b0 of boxes) {
@@ -3899,6 +3954,7 @@ function placePrivateBlurs(boxes, manual) {
     }
     state.shapes.push(s)
     blurs.push(norm(s))
+    placed.push(s.id)
     added++
   }
   if (!added) {
@@ -3908,6 +3964,7 @@ function placePrivateBlurs(boxes, manual) {
   commitChange(before)
   updateUi()
   draw()
+  flashBlurs(placed)
   // 読み終わる前にコピーしていたら、クリップボードの絵にはぼかしが入っていない
   showPrivNotice(privMsg(added)
     + (state.copied ? '（ぼかす前にコピーした絵にはぼかしが入っていません。もう一度コピーしてください）' : ''))
