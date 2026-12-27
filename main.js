@@ -18,6 +18,7 @@ const { migrateFromOldName, OLD_NAME } = require('./lib/migrate')
 const { ocrToText } = require('./lib/ocrtext')
 const pngmeta = require('./lib/pngmeta')
 const claude = require('./lib/claude')
+const createWebinar = require('./lib/webinar')
 
 const ROOT = __dirname
 const ASSETS = path.join(ROOT, 'assets')
@@ -66,6 +67,10 @@ function defaultSettings() {
     gifMaxWidth: 0,                 // GIF の横幅の上限。0 = 縮めない（録った大きさのまま）
     gifSize: 'small',               // GIF の作り方。'small' = 容量優先（MP4 よりずっと小さく） / 'quality' = 画質優先
     recordAudio: true,              // パソコンで鳴っている音も一緒に録る
+    // ウェビナー録画（lib/webinar.js）。ふつうの録画とは別の保存先・別の決まり
+    webinarDir: '',                 // 保存先。空 = 最初に開いたとき、いちばん空いている内蔵ドライブに決める
+    webinarQuality: 'standard',     // 'standard' = 1時間 約1.2GB / 'high' = 約2.3GB
+    webinarMaxHours: 5,             // 止め忘れても、この時間で止めて保存する
     // 編集画面で最後に使った見た目。次に撮ったときも同じ状態で始める
     color: '#e8453c',
     lineWidth: 4,
@@ -2258,6 +2263,27 @@ ipcMain.handle('record:save', async (e, d) => {
   return { ok: true, path: r.filePath, moved: true }
 })
 
+// ウェビナー録画。ファイルはもう保存先にあるので、履歴には場所だけを入れる
+const webinar = createWebinar({
+  app, RENDERER, PRELOAD, ASSETS, loadGuarded, uniquePath, showError, saveSettings,
+  getSettings: () => settings,
+  addToLibrary: (d) => {
+    const id = lib().newId()
+    let videoBytes = 0
+    try {
+      videoBytes = fs.statSync(d.file).size
+      fs.mkdirSync(entryDir(id), { recursive: true })
+      if (d.thumb && !d.thumb.isEmpty()) fs.writeFileSync(path.join(entryDir(id), 'thumb.png'), d.thumb.toPNG())
+    } catch (err) { console.error('ウェビナー録画の履歴への追加に失敗:', err) }
+    writeMeta({
+      id, createdAt: d.createdAt, kind: 'video', width: d.width, height: d.height, durationMs: d.durationMs,
+      videoExt: 'mp4', videoFile: d.file, gifFile: null, videoBytes, gifBytes: 0, shapes: [], crop: null,
+    })
+    pruneLibrary()
+    notifyLibraryChanged()
+  },
+})
+
 function openRecording(id, kind) {
   const meta = readEntry(id)
   if (!meta) return
@@ -4124,6 +4150,9 @@ ipcMain.handle('settings:save', (e, patch) => {
   if (Number.isFinite(patch.libraryLimit)) clean.libraryLimit = Math.max(10, Math.min(5000, Math.round(patch.libraryLimit)))
   if (Number.isFinite(patch.libraryThumbHeight)) clean.libraryThumbHeight = Math.max(64, Math.min(240, Math.round(patch.libraryThumbHeight)))
   if (Number.isFinite(patch.recordFps)) clean.recordFps = Math.max(5, Math.min(60, Math.round(patch.recordFps)))
+  if (typeof patch.webinarDir === 'string' && patch.webinarDir.trim()) clean.webinarDir = patch.webinarDir.trim()
+  if (patch.webinarQuality === 'standard' || patch.webinarQuality === 'high') clean.webinarQuality = patch.webinarQuality
+  if (Number.isFinite(patch.webinarMaxHours)) clean.webinarMaxHours = Math.max(1, Math.min(12, Math.round(patch.webinarMaxHours)))
   if (Number.isFinite(patch.gifFps)) clean.gifFps = Math.max(2, Math.min(25, Math.round(patch.gifFps)))
   if (patch.gifSize === 'small' || patch.gifSize === 'quality') clean.gifSize = patch.gifSize
   if (Number.isFinite(patch.gifMaxWidth)) {
@@ -4143,11 +4172,11 @@ ipcMain.handle('settings:save', (e, patch) => {
   return { ok: failed.length === 0 && (!autoStart || autoStart.ok), failed, autoStart, autoStartNow: autoStartEnabled() }
 })
 
-ipcMain.handle('settings:pickFolder', async (e) => {
+ipcMain.handle('settings:pickFolder', async (e, from) => {
   const win = BrowserWindow.fromWebContents(e.sender)
   const r = await dialog.showOpenDialog(win, {
     title: '保存先フォルダを選ぶ',
-    defaultPath: settings.saveDir,
+    defaultPath: typeof from === 'string' && from ? from : settings.saveDir,
     properties: ['openDirectory', 'createDirectory'],
   })
   if (r.canceled || !r.filePaths.length) return null
@@ -4338,6 +4367,7 @@ function trayMenuTemplate() {
     ...(recording
       ? [{ label: recordPaused ? '録画を再開する' : '録画を一時停止する', click: () => pauseRecording() }]
       : [{ label: repeatLabel('前回と同じ範囲で録画'), click: () => recordLastRegion() }]),
+    { label: webinar.isRecording() ? 'ウェビナー録画の窓を出す（録画中）' : 'ウェビナーを録画する…', click: () => webinar.open() },
     // 数えている途中は「やめる」だけを出す
     delayTimer
       ? { label: '時間差撮影をやめる', click: () => cancelDelayedCapture() }
@@ -4475,6 +4505,7 @@ function init() {
   }, { useSystemPicker: false })
   buildTray()
   pruneLibrary()
+  webinar.recover()
 
   const failed = applyHotkeys()
   if (failed.length) {

@@ -14,6 +14,7 @@ const RECEIVE = [
   'traymenu:init',
   'record:init', 'record:stop', 'record:pause', 'record:blur',
   'pin:init', 'pin:status',
+  'webinar:state', 'webinarrec:start', 'webinarrec:stop', 'webinarrec:quiet',
 ]
 const SEND = [
   'overlay:ready', 'overlay:select', 'overlay:cancel', 'overlay:color',
@@ -27,6 +28,8 @@ const SEND = [
   'traymenu:size', 'traymenu:pick', 'traymenu:close',
   'record:cancel', 'record:state', 'record:error', 'record:resize',
   'pin:ready', 'pin:dragStart', 'pin:resizeStart', 'pin:dragEnd', 'pin:wheel', 'pin:menu', 'pin:close',
+  'webinar:go', 'webinar:nav', 'webinar:record', 'webinar:quiet', 'webinar:folder',
+  'webinarrec:started', 'webinarrec:stopped', 'webinarrec:failed', 'webinarrec:level', 'webinarrec:thumb',
 ]
 const INVOKE = [
   'app:save', 'app:savePiece', 'app:copy', 'app:copyCaptured', 'ocr:translate', 'app:openFolder', 'editor:findPrivate',
@@ -34,6 +37,7 @@ const INVOKE = [
   'settings:get', 'settings:save', 'settings:pickFolder',
   'library:list', 'library:rename', 'library:saveInfo', 'library:allTags',
   'record:store', 'record:save',
+  'webinarrec:chunk',
 ]
 
 contextBridge.exposeInMainWorld('api', {

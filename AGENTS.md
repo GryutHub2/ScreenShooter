@@ -108,6 +108,17 @@
 - `npm install` で Electron 本体が落ちてこないことがある（`node_modules/electron/dist` が空）。そのときは `node node_modules\electron\install.js`。
 - 日本語を含む `.ps1` は **BOM 付き UTF-8** で保存する。Windows PowerShell 5.1 は BOM が無いと ANSI として読むため、文字列が壊れて構文エラーになる。
 
+### ウェビナー録画（`lib/webinar.js`）
+- IMPORTANT: 外のサイトを開く `persist:webinar` の session に `setDisplayMediaRequestHandler` を付けない・preload を渡さない。付けるとサイト側から画面を取り込める。取り込みを許すのは録る係の `webinar-rec` だけ。
+- 映像は必ず `fixedSize()` で 1920×1080 の枠に描き直してから録る。録画中に絵の大きさが変わると、そこから先の MP4 が壊れる。
+- `getDisplayMedia` に大きさ（width / height）を指定しない。指定すると、全画面・最大化から戻ったあと絵の右と下が切れる（実測）。
+- 絵が動かないページではコマが届かないので、`fixedSize()` が同じ絵を出し直している。消すとファイルへの書き出しも止まる。
+- 録画中にページ側を `setAudioMuted(true)` にしない（スピーカーだけ消すのは録る係の `echo`）。`enableLocalEcho` は途中で切り替えられないので使わない。
+- IMPORTANT: `lib/mp4fix.js` の書く順番（目次を free で足す → 断片を free に → 目次を moov に）を変えない。途中で落ちたあと、続きから仕上げられなくなる。
+- 復旧は `webinar-active.json` に書いた1個だけを相手にする。フォルダの中の MP4 を探して仕上げない（ユーザーの別の動画に触るため）。
+- 録画中の「終了」は `before-quit` で止めて確認を出す。続けるを選んだら `app.isQuitting` を必ず false に戻す（戻さないと、あとで編集画面を閉じたときにアプリごと終わる）。
+- 動作確認で本物の `main.js` を動かすときは `app.setPath('appData', 使い捨て)` も渡す。`applySendTo()` が、設定オフのとき本物の「送る」のショートカットを消すため。
+
 ### 編集の道具（丸・蛍光ペン・スポット・拡大鏡）
 - IMPORTANT: 絵と図形を描くのは `paintScene()` だけ（画面・コピー・保存・サムネイル・分割保存が全部通る）。個別の所に描き方を足すと、どれか1つだけ重なり順が違う絵になる。蛍光ペンなど下の段の図形は `UNDER_TYPES` に入れる。
 - `pen` と `marker` は同じ `points` の持ち方。`type === 'pen'` で分けている所を足すときは `marker` も含める（漏れると拡大縮小で線だけ置いていかれる）。
@@ -194,5 +205,7 @@
 | 自動起動 | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\ScreenShooter.lnk`（`shell:startup` で開ける）。設定画面のチェックで作る・消す。旧名の `スクショ.lnk` もこのアプリを起動するものなら「オン」と数え、オフで消す |
 | 「送る」メニュー | `%APPDATA%\Microsoft\Windows\SendTo\ScreenShooterで開く.lnk`（`shell:sendto` で開ける。設定でオンにしたときだけ作る） |
 | Windows がブロックした記録 | イベントログ `Microsoft-Windows-CodeIntegrity/Operational`（Id 3077 がブロック。ポリシー名 `VerifiedAndReputableDesktop` = Smart App Control） |
+| ウェビナー録画の保存先 | 設定の `webinarDir`（このPCは `E:\ウェビナー録画`）。録画中のファイルは `….録画中.mp4` |
+| 録画中の印 | `%APPDATA%\ScreenShooter\webinar-active.json`（次の起動で仕上げる相手。終わると消える） |
 | スクロール撮影の記録 | `%APPDATA%\ScreenShooter\scroll-log.txt`（毎回上書き） |
 | 失敗時に残る2枚 | `%APPDATA%\ScreenShooter\scroll-debug\`（1-スクロール前.png / 2-スクロール後.png） |

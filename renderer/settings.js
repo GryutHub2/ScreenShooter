@@ -30,6 +30,9 @@ const recFpsEl = document.getElementById('recFps')
 const gifFpsEl = document.getElementById('gifFps')
 const gifWidthEl = document.getElementById('gifWidth')
 const gifSizeEl = document.getElementById('gifSize')
+const webinarDirEl = document.getElementById('webinarDir')
+const webinarQualityEl = document.getElementById('webinarQuality')
+const webinarMaxHoursEl = document.getElementById('webinarMaxHours')
 const recAudioEl = document.getElementById('recAudio')
 const autoBlurEl = document.getElementById('autoBlur')
 const autoBlurWordsEl = document.getElementById('autoBlurWords')
@@ -49,6 +52,7 @@ const current = {
   sendToMenu: false,
   libraryLimit: 300, snapWindows: true, libraryThumbHeight: 104,
   recordFps: 15, gifFps: 10, gifMaxWidth: 0, gifSize: 'small', recordAudio: true,
+  webinarDir: '', webinarQuality: 'standard', webinarMaxHours: 5,
   autoBlur: true, autoBlurWords: [], autoBlurLabels: [], autoBlurLevel: 'normal',
 }
 
@@ -129,6 +133,9 @@ function render() {
   gifWidthEl.value = String(current.gifMaxWidth)
   gifSizeEl.value = current.gifSize
   recAudioEl.checked = !!current.recordAudio
+  webinarDirEl.value = current.webinarDir
+  webinarQualityEl.value = current.webinarQuality
+  webinarMaxHoursEl.value = String(current.webinarMaxHours)
   autoBlurEl.checked = !!current.autoBlur
   autoBlurLevelEl.value = current.autoBlurLevel
   delaySecondsEl.value = current.delaySeconds
@@ -221,6 +228,10 @@ document.getElementById('pickDir').addEventListener('click', async () => {
   const dir = await window.api.invoke('settings:pickFolder')
   if (dir) { current.saveDir = dir; render() }
 })
+document.getElementById('pickWebinarDir').addEventListener('click', async () => {
+  const dir = await window.api.invoke('settings:pickFolder', current.webinarDir)
+  if (dir) { current.webinarDir = dir; render() }
+})
 document.getElementById('openDir').addEventListener('click', () => {
   window.api.invoke('app:openFolder')
 })
@@ -238,6 +249,8 @@ document.getElementById('btnSave').addEventListener('click', async () => {
   current.gifMaxWidth = Math.max(0, Number(gifWidthEl.value) || 0)
   current.gifSize = gifSizeEl.value === 'quality' ? 'quality' : 'small'
   current.recordAudio = recAudioEl.checked
+  current.webinarQuality = webinarQualityEl.value
+  current.webinarMaxHours = Number(webinarMaxHoursEl.value) || 5
   current.autoBlur = autoBlurEl.checked
   current.autoBlurWords = wordsOf(autoBlurWordsEl.value)
   current.autoBlurLabels = wordsOf(autoBlurLabelsEl.value)
@@ -294,6 +307,8 @@ const LIVE = [
   [gifWidthEl, 'gifMaxWidth', (el) => Math.max(0, Number(el.value) || 0)],
   [gifSizeEl, 'gifSize', (el) => el.value === 'quality' ? 'quality' : 'small'],
   [recAudioEl, 'recordAudio', (el) => el.checked],
+  [webinarQualityEl, 'webinarQuality', (el) => el.value],
+  [webinarMaxHoursEl, 'webinarMaxHours', (el) => Number(el.value) || 5],
   [autoBlurEl, 'autoBlur', (el) => el.checked],
   [autoBlurLevelEl, 'autoBlurLevel', (el) => el.value],
   [delaySecondsEl, 'delaySeconds', (el) => Math.max(1, Math.min(60, Math.round(Number(el.value) || 5)))],
@@ -360,6 +375,9 @@ window.api.invoke('settings:get').then((s) => {
   current.gifMaxWidth = Number.isFinite(Number(s.gifMaxWidth)) ? Number(s.gifMaxWidth) : 0
   current.gifSize = s.gifSize === 'quality' ? 'quality' : 'small'
   current.recordAudio = s.recordAudio !== false
+  current.webinarDir = s.webinarDir || ''
+  current.webinarQuality = s.webinarQuality === 'high' ? 'high' : 'standard'
+  current.webinarMaxHours = [2, 3, 5, 8, 12].includes(Number(s.webinarMaxHours)) ? Number(s.webinarMaxHours) : 5
   current.autoBlur = s.autoBlur !== false
   current.autoBlurWords = Array.isArray(s.autoBlurWords) ? s.autoBlurWords.filter((w) => typeof w === 'string') : []
   current.autoBlurLabels = Array.isArray(s.autoBlurLabels) ? s.autoBlurLabels.filter((w) => typeof w === 'string') : []

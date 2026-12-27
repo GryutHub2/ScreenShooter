@@ -224,6 +224,32 @@
 </section>
 
 <section>
+  <h2>ウェビナー録画（長時間）</h2>
+  <div class="row">
+    <input type="text" id="webinarDir" readonly placeholder="最初に開いたとき、空きの多いドライブに決めます">
+    <button class="mini" id="pickWebinarDir">変更…</button>
+  </div>
+  <p class="note">1時間で 1GB を超えるので、OneDrive など同期されるフォルダは避けてください。</p>
+  <div class="row rowtop">
+    <label for="webinarQuality">画質（フルHD）</label>
+    <select class="pick" id="webinarQuality">
+      <option value="standard">標準（1時間 約1.2GB）</option>
+      <option value="high">高画質（1時間 約2.3GB）</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="webinarMaxHours">自動で止める</label>
+    <select class="pick" id="webinarMaxHours">
+      <option value="2">2 時間</option>
+      <option value="3">3 時間</option>
+      <option value="5">5 時間</option>
+      <option value="8">8 時間</option>
+      <option value="12">12 時間</option>
+    </select>
+  </div>
+</section>
+
+<section>
   <h2>履歴パネル</h2>
   <div class="row rowtop">
     <label for="libThumb">サムネイルの大きさ</label>

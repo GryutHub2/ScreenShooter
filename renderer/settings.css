@@ -100,7 +100,7 @@ textarea {
 .row:has(textarea) { align-items: flex-start; }
 .row:has(textarea) label { padding-top: 5px; }
 
-#saveDir { flex: 1 1 auto; min-width: 0; color: var(--fg-dim); user-select: text; -webkit-user-select: text; }
+#saveDir, #webinarDir { flex: 1 1 auto; min-width: 0; color: var(--fg-dim); user-select: text; -webkit-user-select: text; }
 
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .check input { width: 18px; height: 18px; padding: 0; }

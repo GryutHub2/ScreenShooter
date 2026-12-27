@@ -1,0 +1,52 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #23262b;
+  color: #e8eaed;
+  font-family: "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-size: 16px;
+  user-select: none;
+}
+[hidden] { display: none !important; }
+
+/* 高さは lib/webinar.js の TITLE_H・BAR_H とそろえる（この下にサイトの絵が重なる） */
+#titlebar {
+  display: flex; align-items: center; gap: 10px;
+  height: 44px; padding: 0 150px 0 12px;
+  background: #1f2227;
+  -webkit-app-region: drag;
+}
+#titlebar img { width: 24px; height: 24px; }
+#title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 700; }
+#title.notice { color: #ffc34d; font-size: 16px; }
+
+#bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px; background: #2c3037; border-bottom: 1px solid #3d434c; }
+button {
+  flex: 0 0 auto; height: 38px; padding: 0 14px; white-space: nowrap;
+  border: 1px solid #4a515c; border-radius: 6px; background: #383d46; color: inherit; font: inherit;
+}
+button:hover:not(:disabled) { background: #444a55; }
+button:disabled { color: #737a85; }
+#back, #reload { width: 40px; padding: 0; font-size: 19px; }
+#url {
+  flex: 1 1 auto; min-width: 120px; height: 38px; padding: 0 12px;
+  border: 1px solid #4a515c; border-radius: 6px; background: #1f2227; color: inherit; font: inherit;
+  user-select: text;
+}
+#url:focus { outline: 2px solid #4a8ef0; outline-offset: -1px; }
+#quiet.off { color: #ffc34d; border-color: #ffc34d; }
+#record { min-width: 104px; font-weight: 700; background: #c93a31; border-color: #c93a31; color: #fff; }
+#record:hover:not(:disabled) { background: #dc4a40; }
+#record.rec { background: #e8eaed; border-color: #e8eaed; color: #1f2227; }
+
+#stat { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+#dot { width: 12px; height: 12px; border-radius: 50%; background: #e8453c; animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+#time { font-size: 18px; font-weight: 700; }
+#size { color: #a6acb6; }
+#level { display: flex; align-items: flex-end; gap: 2px; height: 20px; }
+#level i { width: 4px; background: #4a515c; }
+#level i:nth-child(1) { height: 6px; } #level i:nth-child(2) { height: 9px; } #level i:nth-child(3) { height: 12px; }
+#level i:nth-child(4) { height: 16px; } #level i:nth-child(5) { height: 20px; }
+#level i.on { background: #4cc38a; }
