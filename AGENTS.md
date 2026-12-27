@@ -116,6 +116,7 @@
 - 録画中にページ側を `setAudioMuted(true)` にしない（スピーカーだけ消すのは録る係の `echo`）。`enableLocalEcho` は途中で切り替えられないので使わない。
 - IMPORTANT: `lib/mp4fix.js` の書く順番（目次を free で足す → 断片を free に → 目次を moov に）を変えない。途中で落ちたあと、続きから仕上げられなくなる。
 - ウェビナーの窓の中身の移動は `gatePage()` / `mayGo()` を通す。`window.open` や `loadURL` は `will-navigate` が来ないので、足すときは自分で通す（素通しにすると広告が録画の中身を入れ替える）。帯からの移動は `userGo()`。
+- 「動画拡大」（`lib/webinarfill.js`）も同じく `PAGE_` の関数をサイトの中で動かす。広げるのは映像だけでなくプレーヤーの入れ物（映像だけにすると、再生や広告スキップのボタンが隠れる）。サイトが元の大きさに戻すことがあるので、毎回大きさを測って広げ直している。
 - 「不要な所を消す」（`lib/webinarhide.js`）の `PAGE_` で始まる関数は、文字にしてサイトの中で動かす。外の変数や関数を使うと動かない。返ってくる値はサイトが作れるので、`validSelector()` を必ず通す。
 - その動作確認でクリックを送るときは `sendInputEvent` でなく CDP の `Input.dispatchMouseEvent` を使う（前者は別サイトの埋め込みの中へ届かない）。
 - 復旧は `webinar-active.json` に書いた1個だけを相手にする。フォルダの中の MP4 を探して仕上げない（ユーザーの別の動画に触るため）。
@@ -210,6 +211,7 @@
 | Windows がブロックした記録 | イベントログ `Microsoft-Windows-CodeIntegrity/Operational`（Id 3077 がブロック。ポリシー名 `VerifiedAndReputableDesktop` = Smart App Control） |
 | ウェビナー録画の保存先 | 設定の `webinarDir`（このPCは `E:\ウェビナー録画`）。録画中のファイルは `….録画中.mp4` |
 | ウェビナーの窓で消した所 | `%APPDATA%\ScreenShooter\webinar-hide.json`（ホスト名ごと） |
+| 動画拡大をオフにしたサイト | `%APPDATA%\ScreenShooter\webinar-fill.json` |
 | 録画中の印 | `%APPDATA%\ScreenShooter\webinar-active.json`（次の起動で仕上げる相手。終わると消える） |
 | スクロール撮影の記録 | `%APPDATA%\ScreenShooter\scroll-log.txt`（毎回上書き） |
 | 失敗時に残る2枚 | `%APPDATA%\ScreenShooter\scroll-debug\`（1-スクロール前.png / 2-スクロール後.png） |

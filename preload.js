@@ -28,7 +28,7 @@ const SEND = [
   'traymenu:size', 'traymenu:pick', 'traymenu:close',
   'record:cancel', 'record:state', 'record:error', 'record:resize',
   'pin:ready', 'pin:dragStart', 'pin:resizeStart', 'pin:dragEnd', 'pin:wheel', 'pin:menu', 'pin:close',
-  'webinar:go', 'webinar:nav', 'webinar:record', 'webinar:quiet', 'webinar:folder', 'webinar:hide',
+  'webinar:go', 'webinar:nav', 'webinar:record', 'webinar:quiet', 'webinar:folder', 'webinar:hide', 'webinar:fill',
   'webinarrec:started', 'webinarrec:stopped', 'webinarrec:failed', 'webinarrec:level', 'webinarrec:thumb',
 ]
 const INVOKE = [
