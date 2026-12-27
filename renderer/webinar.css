@@ -19,6 +19,7 @@ html, body {
 }
 #titlebar img { width: 24px; height: 24px; }
 #title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 700; }
+#allow { height: 32px; -webkit-app-region: no-drag; }
 #title.notice { color: #ffc34d; font-size: 16px; }
 
 #bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px; background: #2c3037; border-bottom: 1px solid #3d434c; }

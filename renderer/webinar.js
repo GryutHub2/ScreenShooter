@@ -27,13 +27,16 @@ function headline(s) {
   if (s.phase === 'rec' && s.silentSec >= SILENT_WARN_SEC) {
     return ['音が ' + s.silentSec + ' 秒入っていません。ページの音量と再生を確かめてください', true]
   }
+  if (s.blocked) return ['別のサイト（' + s.blocked.host + '）への移動を止めました', true, true]
   if (s.phase === 'idle' && s.lastFile) return ['保存しました： ' + s.lastFile, false]
   return [s.title || 'ウェビナー録画', false]
 }
 
 window.api.on('webinar:state', (s) => {
   state = s
-  const [text, warn] = headline(s)
+  const [text, warn, canAllow] = headline(s)
+  $('allow').hidden = !canAllow
+  $('allow').title = canAllow ? '自分で開きたいとき（ログインなど）だけ押してください： ' + s.blocked.url.slice(0, 200) : ''
   $('title').textContent = text
   $('title').classList.toggle('notice', warn)
 
@@ -70,6 +73,7 @@ $('bar').addEventListener('submit', (e) => {
 })
 urlEl.addEventListener('focus', () => urlEl.select())
 $('back').addEventListener('click', () => window.api.send('webinar:nav', 'back'))
+$('allow').addEventListener('click', () => { if (state.blocked) window.api.send('webinar:nav', { allow: state.blocked.url }) })
 $('reload').addEventListener('click', () => window.api.send('webinar:nav', 'reload'))
 $('quiet').addEventListener('click', () => window.api.send('webinar:quiet', !state.quiet))
 $('record').addEventListener('click', () => window.api.send('webinar:record'))

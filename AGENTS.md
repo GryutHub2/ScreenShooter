@@ -115,6 +115,7 @@
 - 絵が動かないページではコマが届かないので、`fixedSize()` が同じ絵を出し直している。消すとファイルへの書き出しも止まる。
 - 録画中にページ側を `setAudioMuted(true)` にしない（スピーカーだけ消すのは録る係の `echo`）。`enableLocalEcho` は途中で切り替えられないので使わない。
 - IMPORTANT: `lib/mp4fix.js` の書く順番（目次を free で足す → 断片を free に → 目次を moov に）を変えない。途中で落ちたあと、続きから仕上げられなくなる。
+- ウェビナーの窓の中身の移動は `gatePage()` / `mayGo()` を通す。`window.open` や `loadURL` は `will-navigate` が来ないので、足すときは自分で通す（素通しにすると広告が録画の中身を入れ替える）。帯からの移動は `userGo()`。
 - 「不要な所を消す」（`lib/webinarhide.js`）の `PAGE_` で始まる関数は、文字にしてサイトの中で動かす。外の変数や関数を使うと動かない。返ってくる値はサイトが作れるので、`validSelector()` を必ず通す。
 - その動作確認でクリックを送るときは `sendInputEvent` でなく CDP の `Input.dispatchMouseEvent` を使う（前者は別サイトの埋め込みの中へ届かない）。
 - 復旧は `webinar-active.json` に書いた1個だけを相手にする。フォルダの中の MP4 を探して仕上げない（ユーザーの別の動画に触るため）。
