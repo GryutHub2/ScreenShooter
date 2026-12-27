@@ -115,6 +115,8 @@
 - 絵が動かないページではコマが届かないので、`fixedSize()` が同じ絵を出し直している。消すとファイルへの書き出しも止まる。
 - 録画中にページ側を `setAudioMuted(true)` にしない（スピーカーだけ消すのは録る係の `echo`）。`enableLocalEcho` は途中で切り替えられないので使わない。
 - IMPORTANT: `lib/mp4fix.js` の書く順番（目次を free で足す → 断片を free に → 目次を moov に）を変えない。途中で落ちたあと、続きから仕上げられなくなる。
+- 「不要な所を消す」（`lib/webinarhide.js`）の `PAGE_` で始まる関数は、文字にしてサイトの中で動かす。外の変数や関数を使うと動かない。返ってくる値はサイトが作れるので、`validSelector()` を必ず通す。
+- その動作確認でクリックを送るときは `sendInputEvent` でなく CDP の `Input.dispatchMouseEvent` を使う（前者は別サイトの埋め込みの中へ届かない）。
 - 復旧は `webinar-active.json` に書いた1個だけを相手にする。フォルダの中の MP4 を探して仕上げない（ユーザーの別の動画に触るため）。
 - 録画中の「終了」は `before-quit` で止めて確認を出す。続けるを選んだら `app.isQuitting` を必ず false に戻す（戻さないと、あとで編集画面を閉じたときにアプリごと終わる）。
 - 動作確認で本物の `main.js` を動かすときは `app.setPath('appData', 使い捨て)` も渡す。`applySendTo()` が、設定オフのとき本物の「送る」のショートカットを消すため。
@@ -206,6 +208,7 @@
 | 「送る」メニュー | `%APPDATA%\Microsoft\Windows\SendTo\ScreenShooterで開く.lnk`（`shell:sendto` で開ける。設定でオンにしたときだけ作る） |
 | Windows がブロックした記録 | イベントログ `Microsoft-Windows-CodeIntegrity/Operational`（Id 3077 がブロック。ポリシー名 `VerifiedAndReputableDesktop` = Smart App Control） |
 | ウェビナー録画の保存先 | 設定の `webinarDir`（このPCは `E:\ウェビナー録画`）。録画中のファイルは `….録画中.mp4` |
+| ウェビナーの窓で消した所 | `%APPDATA%\ScreenShooter\webinar-hide.json`（ホスト名ごと） |
 | 録画中の印 | `%APPDATA%\ScreenShooter\webinar-active.json`（次の起動で仕上げる相手。終わると消える） |
 | スクロール撮影の記録 | `%APPDATA%\ScreenShooter\scroll-log.txt`（毎回上書き） |
 | 失敗時に残る2枚 | `%APPDATA%\ScreenShooter\scroll-debug\`（1-スクロール前.png / 2-スクロール後.png） |

@@ -42,6 +42,14 @@ window.api.on('webinar:state', (s) => {
   $('quiet').textContent = s.quiet ? 'スピーカー：オフ' : 'スピーカー：オン'
   $('quiet').classList.toggle('off', s.quiet)
 
+  urlEl.hidden = s.picking
+  $('pick').hidden = !s.picking
+  $('undo').disabled = $('undoAll').disabled = !s.hidden
+  $('hide').textContent = s.picking ? '終わる（Esc）' : '不要な所を消す'
+  $('hide').classList.toggle('on', s.picking)
+  $('hide').disabled = !s.url
+  $('quiet').hidden = s.picking
+
   const rec = s.phase === 'rec'
   $('stat').hidden = !rec
   $('record').textContent = rec ? '止めて保存' : s.phase === 'idle' ? '録画する' : 'お待ちください'
@@ -65,4 +73,8 @@ $('back').addEventListener('click', () => window.api.send('webinar:nav', 'back')
 $('reload').addEventListener('click', () => window.api.send('webinar:nav', 'reload'))
 $('quiet').addEventListener('click', () => window.api.send('webinar:quiet', !state.quiet))
 $('record').addEventListener('click', () => window.api.send('webinar:record'))
+$('hide').addEventListener('click', () => window.api.send('webinar:hide', state.picking ? 'stop' : 'start'))
+$('undo').addEventListener('click', () => window.api.send('webinar:hide', 'undo'))
+$('undoAll').addEventListener('click', () => window.api.send('webinar:hide', 'undoAll'))
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.picking) window.api.send('webinar:hide', 'stop') })
 $('folder').addEventListener('click', () => window.api.send('webinar:folder'))

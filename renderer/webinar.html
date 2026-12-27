@@ -12,6 +12,12 @@
     <button type="button" id="back" title="前のページに戻る">←</button>
     <button type="button" id="reload" title="ページを読み込み直す">⟳</button>
     <input type="text" id="url" placeholder="ここにウェビナーのアドレス（URL）を貼って Enter" spellcheck="false">
+    <span id="pick" hidden>
+      <span id="pickHint">消したい所をクリック（ホイールで範囲を広げる・狭める）</span>
+      <button type="button" id="undo">1つ戻す</button>
+      <button type="button" id="undoAll">全部戻す</button>
+    </span>
+    <button type="button" id="hide" title="広告やチャット欄など、クリックした所を消します。次に開いたときも消えています">不要な所を消す</button>
     <button type="button" id="quiet" title="自分のスピーカーに流すかどうか。オフでも録画には音が入ります">スピーカー：オン</button>
     <span id="stat" hidden><span id="dot"></span><span id="time">0:00</span><span id="size"></span><span id="level" title="録れている音の大きさ"><i></i><i></i><i></i><i></i><i></i></span></span>
     <button type="button" id="record">録画する</button>
